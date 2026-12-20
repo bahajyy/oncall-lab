@@ -30,10 +30,11 @@ spec:
           ports:
             - {name: amqp, containerPort: 5672}
             - {name: management, containerPort: 15672}
+          # TCP, not `rabbitmq-diagnostics`: an exec probe runs as root and can create the Erlang
+          # cookie before the server does, which then crashes on startup (eacces).
           readinessProbe:
-            exec: {command: ["rabbitmq-diagnostics", "-q", "check_port_connectivity"]}
-            periodSeconds: 10
-            timeoutSeconds: 10
+            tcpSocket: {port: amqp}
+            periodSeconds: 5
           resources:
             requests: {cpu: 100m, memory: 192Mi}
             limits: {memory: 384Mi}
