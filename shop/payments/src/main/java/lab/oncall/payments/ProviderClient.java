@@ -18,7 +18,9 @@ public class ProviderClient {
     private final RestClient http;
 
     public ProviderClient(RestClient.Builder builder, ProviderProperties props) {
+        // HTTP/1.1: the default HTTP/2 upgrade (h2c) on plain HTTP makes uvicorn drop the request body.
         HttpClient jdk = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofMillis(props.connectTimeoutMs()))
                 .build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(jdk);
