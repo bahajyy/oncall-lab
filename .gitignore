@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Java
+.gradle/
+build/
+*.class
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Secrets and local settings
+.env
+*.env
+kubeconfig*
+
+# Eval data lives in ~/.oncall-eval. This is a safety net in case it is copied here.
+.oncall-eval/
