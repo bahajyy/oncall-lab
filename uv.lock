@@ -8,6 +8,7 @@ members = [
     "oncall-lab",
     "orders",
     "provider",
+    "worker",
 ]
 
 [[package]]
@@ -475,6 +476,7 @@ dev = [
     { name = "respx" },
     { name = "ruff" },
     { name = "testcontainers", extra = ["rabbitmq", "redis"] },
+    { name = "worker" },
 ]
 
 [package.metadata]
@@ -491,6 +493,7 @@ dev = [
     { name = "respx", specifier = ">=0.22" },
     { name = "ruff", specifier = ">=0.9" },
     { name = "testcontainers", extras = ["postgres", "redis", "rabbitmq"], specifier = ">=4.9" },
+    { name = "worker", editable = "shop/worker" },
 ]
 
 [[package]]
@@ -1140,6 +1143,29 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/a4/34/4dd12fc8bb7d61c91467ec3efe415ffa7d5456f799954b40c5bbaeae470e/werkzeug-3.1.9.tar.gz", hash = "sha256:55ca7c70a75689be937aa27f8ff4b018f06ff4838fc73045560bf0f5a1291060", size = 940188, upload-time = "2026-09-27T18:33:41.637Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a1/38/df03f564f43cec2684823f3cccae1a652ee7face1cbaa76fb223096e64d7/werkzeug-3.1.9-py3-none-any.whl", hash = "sha256:6392e50c78460ba618e5b21f08a71f59c99ce99cdc6cf6e3dd7e6ccca8754fab", size = 228700, upload-time = "2026-09-27T18:33:39.685Z" },
+]
+
+[[package]]
+name = "worker"
+version = "0.1.0"
+source = { editable = "shop/worker" }
+dependencies = [
+    { name = "aio-pika" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "oncall-contracts" },
+    { name = "pydantic-settings" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aio-pika", specifier = ">=9.5" },
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "oncall-contracts", editable = "contracts" },
+    { name = "pydantic-settings", specifier = ">=2.7" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.34" },
 ]
 
 [[package]]
