@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 package = false
 
 [tool.uv.workspace]
-members = ["contracts", "shop/provider", "shop/orders", "shop/worker"]
+members = ["contracts", "shop/provider", "shop/orders", "shop/worker", "shop/api"]
 
 [dependency-groups]
 dev = [
@@ -21,6 +21,7 @@ dev = [
     "provider",
     "orders",
     "worker",
+    "api",
     "httpx>=0.28",
 ]
 
@@ -29,6 +30,7 @@ oncall-contracts = { workspace = true }
 provider = { workspace = true }
 orders = { workspace = true }
 worker = { workspace = true }
+api = { workspace = true }
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
