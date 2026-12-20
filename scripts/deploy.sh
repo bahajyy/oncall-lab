@@ -13,7 +13,8 @@ build="$root/platform/k8s/overlays/.build"
 
 # The overlay is one file; the build copy is overwritten on every deploy (git-ignored).
 mkdir -p "$build"
-sed "s/newTag: dev/newTag: $tag/" "$root/platform/k8s/overlays/local/kustomization.yaml" > "$build/kustomization.yaml"
+# Quoted: an all-digit commit hash would otherwise be read as a number.
+sed "s/newTag: dev/newTag: \"$tag\"/" "$root/platform/k8s/overlays/local/kustomization.yaml" > "$build/kustomization.yaml"
 
 # A Job's pod template cannot change in place, so the migration Job is replaced on every deploy.
 kubectl -n "$ns" delete job orders-migrate --ignore-not-found --wait=true >/dev/null 2>&1 || true
