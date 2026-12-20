@@ -77,7 +77,8 @@ async def test_products_forwarded_and_match_contract(client, respx_mock):
     validate_response("api", "GET", "/products", 200, r.json())
 
 
-async def test_readyz_503_when_orders_not_ready(client, respx_mock):
-    respx_mock.get("http://orders:8080/readyz").respond(503, json={"status": "unavailable"})
+async def test_readyz_does_not_depend_on_orders(client, respx_mock):
+    route = respx_mock.get("http://orders:8080/readyz").respond(503, json={"status": "unavailable"})
     r = await client.get("/readyz")
-    assert r.status_code == 503 and r.json() == {"status": "unavailable"}
+    assert r.status_code == 200 and r.json() == {"status": "ok"}
+    assert not route.called

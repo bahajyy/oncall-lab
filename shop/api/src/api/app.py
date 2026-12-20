@@ -64,13 +64,8 @@ def create_app(settings: Settings) -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/readyz")
-    async def readyz():
-        try:
-            ok = (await app.state.orders.get("/readyz")).status_code == 200
-        except httpx.HTTPError:
-            ok = False
-        if not ok:
-            return JSONResponse({"status": "unavailable"}, status_code=503)
+    async def readyz() -> dict:
+        # Local only: if orders is down, api should stay in the LoadBalancer and answer 503 per request.
         return {"status": "ok"}
 
     return app

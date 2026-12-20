@@ -8,7 +8,6 @@ import aio_pika
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
-from sqlalchemy import text
 
 from oncall_contracts.messages import OrderCreated
 from orders import repository
@@ -20,7 +19,6 @@ from orders.publisher import Publisher, declare_queue
 from orders.schemas import NewOrder, OrderOut, Product, StatusChange
 
 log = logging.getLogger("orders")
-READY_CHECK_TIMEOUT_S = 2.0
 
 
 def _out(o: Order) -> OrderOut:
@@ -35,21 +33,37 @@ def _out(o: Order) -> OrderOut:
 
 
 def create_app(settings: Settings) -> FastAPI:
+    async def connect_rabbit(app: FastAPI) -> None:
+        """Keep trying until RabbitMQ answers, so the pod stays up (and not ready) while it starts."""
+        while True:
+            try:
+                app.state.connection = await aio_pika.connect_robust(settings.rabbitmq_url)
+                channel = await app.state.connection.channel()
+                await declare_queue(channel)
+                app.state.publisher = Publisher(channel)
+                app.state.channel = channel
+                return
+            except Exception as e:
+                log.warning("rabbitmq not reachable yet: %r", e)
+                if app.state.connection is not None:
+                    await app.state.connection.close()
+                    app.state.connection = None
+                await asyncio.sleep(settings.rabbit_retry_s)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         engine = make_engine(settings)
         redis = Redis.from_url(settings.redis_url)
-        connection = await aio_pika.connect_robust(settings.rabbitmq_url)
-        channel = await connection.channel()
-        await declare_queue(channel)
         app.state.engine = engine
         app.state.sessions = make_session_factory(engine)
         app.state.redis = redis
-        app.state.channel = channel
         app.state.cache = ProductCache(redis, app.state.sessions, settings.product_cache_ttl_s)
-        app.state.publisher = Publisher(channel)
+        app.state.connection = app.state.channel = app.state.publisher = None
+        connecting = asyncio.create_task(connect_rabbit(app))
         yield
-        await connection.close()
+        connecting.cancel()
+        if app.state.connection is not None:
+            await app.state.connection.close()
         await redis.aclose()
         await engine.dispose()
 
@@ -69,6 +83,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/orders", status_code=201)
     async def create_order(body: NewOrder) -> OrderOut:
+        if app.state.publisher is None:
+            raise HTTPException(503, "queue unavailable")
         quantities = Counter()
         for line in body.items:
             quantities[line.product_id] += line.quantity
@@ -110,17 +126,10 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/readyz")
     async def readyz():
-        async def check() -> None:
-            async with app.state.engine.connect() as conn:
-                await conn.execute(text("SELECT 1"))
-            await app.state.redis.ping()
-            if app.state.channel.is_closed:
-                raise RuntimeError("rabbitmq channel closed")
-
-        try:
-            await asyncio.wait_for(check(), READY_CHECK_TIMEOUT_S)
-        except Exception as e:
-            log.warning("not ready: %r", e)
+        # Ready once connected to RabbitMQ. No database or Redis call here: when the pool is full
+        # (failures 1, 2, 7) orders must stay in the Service and show the slowness, not disappear.
+        channel = app.state.channel
+        if channel is None or channel.is_closed:
             return JSONResponse({"status": "unavailable"}, status_code=503)
         return {"status": "ok"}
 

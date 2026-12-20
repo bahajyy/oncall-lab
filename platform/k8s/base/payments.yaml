@@ -29,13 +29,16 @@ spec:
             - {name: http, containerPort: 8080}
           startupProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
+            timeoutSeconds: 3
             periodSeconds: 2
             failureThreshold: 60
           readinessProbe:
             httpGet: {path: /actuator/health/readiness, port: http}
+            timeoutSeconds: 3
             periodSeconds: 5
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
+            timeoutSeconds: 3
             periodSeconds: 10
           resources:
             requests: {cpu: 100m, memory: 256Mi}

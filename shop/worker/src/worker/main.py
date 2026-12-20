@@ -41,8 +41,10 @@ class Worker:
             try:
                 await self.start()
                 return
-            except (OSError, aio_pika.exceptions.AMQPConnectionError) as e:
+            except Exception as e:
                 log.warning("rabbitmq not reachable yet: %r", e)
+                await self.stop()
+                self._connection = None
                 await asyncio.sleep(self._settings.retry_delay_s)
 
     async def stop(self) -> None:

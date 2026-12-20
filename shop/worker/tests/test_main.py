@@ -92,3 +92,20 @@ async def test_start_retries_until_rabbit_answers():
     await asyncio.sleep(0.3)
     assert not task.done() and not worker.ready
     task.cancel()
+
+
+async def test_start_with_retry_survives_unexpected_errors(settings, monkeypatch):
+    worker = Worker(settings, FakePayments(), FakeOrders())
+    real_start, calls = worker.start, []
+
+    async def flaky_start():
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("channel setup failed")
+        await real_start()
+
+    monkeypatch.setattr(worker, "start", flaky_start)
+    async with asyncio.timeout(10):
+        await worker.start_with_retry()
+    assert worker.ready and len(calls) == 2
+    await worker.stop()

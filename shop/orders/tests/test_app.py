@@ -1,3 +1,5 @@
+import asyncio
+
 import httpx
 import pytest
 from aio_pika.exceptions import QueueEmpty
@@ -7,23 +9,24 @@ from oncall_contracts.openapi import validate_response
 from orders.app import create_app
 
 
-async def _client(settings):
+async def _wait_ready(c: httpx.AsyncClient) -> None:
+    async with asyncio.timeout(10):
+        while (await c.get("/readyz")).status_code != 200:
+            await asyncio.sleep(0.05)
+
+
+async def _client(settings, wait_ready: bool = True):
     app = create_app(settings)
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://orders") as c:
+            if wait_ready:
+                await _wait_ready(c)
             yield c
 
 
 @pytest.fixture
 async def client(settings):
     async for c in _client(settings):
-        yield c
-
-
-@pytest.fixture
-async def client_with_bad_db_url(settings):
-    bad = settings.model_copy(update={"database_url": "postgresql+asyncpg://x:y@127.0.0.1:1/none"})
-    async for c in _client(bad):
         yield c
 
 
@@ -76,6 +79,24 @@ async def test_patch_paid_to_failed_409(client, created_order):
     assert r.status_code == 409
 
 
-async def test_readyz_503_when_postgres_down(client_with_bad_db_url):
-    r = await client_with_bad_db_url.get("/readyz")
-    assert r.status_code == 503 and r.json() == {"status": "unavailable"}
+async def test_starts_and_reports_unready_while_rabbitmq_is_down(settings):
+    bad = settings.model_copy(
+        update={"rabbitmq_url": "amqp://guest:guest@127.0.0.1:1/", "rabbit_retry_s": 0.05}
+    )
+    async for c in _client(bad, wait_ready=False):
+        r = await c.get("/readyz")
+        assert r.status_code == 503 and r.json() == {"status": "unavailable"}
+        assert (await c.get("/healthz")).status_code == 200
+
+
+async def test_readyz_stays_ready_when_db_pool_is_exhausted(settings):
+    # Failures 1, 2 and 7 fill the pool; readiness must not pull orders out of the Service for that.
+    small = settings.model_copy(update={"pool_size": 1, "max_overflow": 0, "pool_timeout_s": 5})
+    app = create_app(small)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://orders") as c:
+            await _wait_ready(c)
+            async with app.state.engine.connect():
+                async with asyncio.timeout(1):
+                    r = await c.get("/readyz")
+            assert r.status_code == 200
