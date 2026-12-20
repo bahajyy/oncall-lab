@@ -22,3 +22,6 @@ kubeconfig*
 
 # Eval data lives in ~/.oncall-eval. This is a safety net in case it is copied here.
 .oncall-eval/
+
+# Build copies of the kustomize overlay made by scripts/deploy.sh
+platform/k8s/overlays/.build/

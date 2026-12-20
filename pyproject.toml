@@ -1,0 +1,40 @@
+[project]
+name = "oncall-lab"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["contracts"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "ruff>=0.9",
+    "respx>=0.22",
+    "testcontainers[postgres,redis,rabbitmq]>=4.9",
+    "openapi-core>=0.19",
+    "oncall-contracts",
+]
+
+[tool.uv.sources]
+oncall-contracts = { workspace = true }
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["oncall_contracts", "provider", "orders", "worker", "api"]

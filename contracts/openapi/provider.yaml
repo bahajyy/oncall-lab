@@ -1,0 +1,55 @@
+openapi: 3.1.0
+info: {title: provider, version: "1"}
+servers: [{url: "http://contract.test"}]
+paths:
+  /v1/charges:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChargeRequest"}
+      responses:
+        "200":
+          description: Charge approved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                additionalProperties: false
+                properties:
+                  id: {type: string}
+                  status: {type: string, enum: [approved]}
+        "422": {description: Invalid request}
+  /healthz:
+    get:
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Status"}
+  /readyz:
+    get:
+      responses:
+        "200":
+          description: Dependencies answer
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Status"}
+        "503":
+          description: A dependency does not answer
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Status"}
+components:
+  schemas:
+    ChargeRequest:
+      type: object
+      required: [order_id, amount_cents, currency]
+      additionalProperties: false
+      properties:
+        order_id: {type: string, format: uuid}
+        amount_cents: {type: integer, minimum: 1}
+        currency: {type: string, enum: [EUR]}

@@ -1,0 +1,59 @@
+openapi: 3.1.0
+info: {title: api, version: "1"}
+servers: [{url: "http://contract.test"}]
+paths:
+  /products:
+    get:
+      responses:
+        "200":
+          description: All products
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "_shared.yaml#/Product"}}
+  /checkout:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "_shared.yaml#/NewOrder"}
+      responses:
+        "201":
+          description: Order created as pending
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Order"}
+        "422": {description: Invalid request or unknown product}
+        "503": {description: orders is unavailable}
+  /orders/{id}:
+    get:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The order
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Order"}
+        "404": {description: No such order}
+  /healthz:
+    get:
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Status"}
+  /readyz:
+    get:
+      responses:
+        "200":
+          description: Dependencies answer
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Status"}
+        "503":
+          description: A dependency does not answer
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Status"}

@@ -1,0 +1,90 @@
+openapi: 3.1.0
+info: {title: orders, version: "1"}
+servers: [{url: "http://contract.test"}]
+paths:
+  /products:
+    get:
+      responses:
+        "200":
+          description: All products
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "_shared.yaml#/Product"}}
+  /products/{id}:
+    get:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200":
+          description: One product
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Product"}
+        "404": {description: No such product}
+  /orders:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "_shared.yaml#/NewOrder"}
+      responses:
+        "201":
+          description: Order created as pending
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Order"}
+        "422": {description: Invalid request or unknown product}
+  /orders/{id}:
+    get:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The order
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Order"}
+        "404": {description: No such order}
+    patch:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              additionalProperties: false
+              properties:
+                status: {type: string, enum: [paid, failed]}
+      responses:
+        "200":
+          description: The order after the change
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Order"}
+        "404": {description: No such order}
+        "409": {description: The order is already in a different final status}
+  /healthz:
+    get:
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Status"}
+  /readyz:
+    get:
+      responses:
+        "200":
+          description: Dependencies answer
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Status"}
+        "503":
+          description: A dependency does not answer
+          content:
+            application/json:
+              schema: {$ref: "_shared.yaml#/Status"}

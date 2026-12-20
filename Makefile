@@ -1,6 +1,12 @@
 CLUSTER := oncall-lab
 
-.PHONY: tools-check runtime-up runtime-down cluster-up cluster-down check-0
+# Tests that need Postgres, Redis or RabbitMQ start them with testcontainers on Colima.
+export DOCKER_HOST := unix://$(HOME)/.colima/default/docker.sock
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE := /var/run/docker.sock
+
+PY_TESTS := contracts $(wildcard shop/provider shop/orders shop/worker shop/api)
+
+.PHONY: test tools-check runtime-up runtime-down cluster-up cluster-down check-0
 
 tools-check: ## Check that the required tools are installed
 	@./scripts/tools-check.sh
@@ -19,3 +25,7 @@ cluster-down: ## Delete the local k3d cluster
 
 check-0: tools-check ## Layer 0 done check: tools installed and all nodes Ready
 	@./scripts/check-layer0.sh
+
+test: ## Run every unit and contract test
+	uv run pytest $(PY_TESTS) -q
+	@if [ -x shop/payments/gradlew ]; then cd shop/payments && ./gradlew test -q; fi

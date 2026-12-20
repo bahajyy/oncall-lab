@@ -1,0 +1,40 @@
+openapi: 3.1.0
+info: {title: payments, version: "1"}
+servers: [{url: "http://contract.test"}]
+paths:
+  /charges:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id, amount_cents, currency]
+              additionalProperties: false
+              properties:
+                order_id: {type: string, format: uuid}
+                amount_cents: {type: integer, minimum: 1}
+                currency: {type: string, enum: [EUR]}
+      responses:
+        "200":
+          description: Charge result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, provider_ref]
+                additionalProperties: false
+                properties:
+                  status: {type: string, enum: [approved, declined]}
+                  provider_ref: {type: string}
+        "400": {description: Invalid request}
+        "502":
+          description: Provider unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error: {type: string, enum: [provider_unavailable]}
