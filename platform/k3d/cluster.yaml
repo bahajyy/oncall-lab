@@ -10,3 +10,8 @@ options:
       - arg: --disable=traefik
         nodeFilters:
           - server:*
+ports:
+  # The shop's api Service (type LoadBalancer, port 80) is reachable at http://localhost:8080
+  - port: 8080:80
+    nodeFilters:
+      - loadbalancer

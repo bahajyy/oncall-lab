@@ -1,0 +1,51 @@
+# Local overlay. scripts/deploy.sh copies this folder and replaces `newTag: dev` with the built tag.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - {name: oncall/api, newTag: dev}
+  - {name: oncall/orders, newTag: dev}
+  - {name: oncall/worker, newTag: dev}
+  - {name: oncall/payments, newTag: dev}
+  - {name: oncall/provider, newTag: dev}
+configMapGenerator:
+  - name: orders-config
+    namespace: shop
+    literals:
+      - ORDERS_REDIS_URL=redis://redis:6379/0
+      - ORDERS_POOL_SIZE=10
+      - ORDERS_MAX_OVERFLOW=0
+      - ORDERS_POOL_TIMEOUT_S=5
+      - ORDERS_PRODUCT_CACHE_TTL_S=300
+  - name: worker-config
+    namespace: shop
+    literals:
+      - WORKER_PAYMENTS_URL=http://payments:8080
+      - WORKER_ORDERS_URL=http://orders:8080
+      - WORKER_HTTP_TIMEOUT_S=5
+      - WORKER_PREFETCH=10
+  - name: api-config
+    namespace: shop
+    literals:
+      - API_ORDERS_URL=http://orders:8080
+      - API_HTTP_TIMEOUT_S=5
+  - name: payments-config
+    namespace: shop
+    literals:
+      - PAYMENTS_PROVIDER_URL=http://toxiproxy:8666
+      - PAYMENTS_PROVIDER_CONNECT_TIMEOUT_MS=500
+      - PAYMENTS_PROVIDER_READ_TIMEOUT_MS=2000
+# Local-only credentials for a throwaway cluster.
+secretGenerator:
+  - name: postgres-credentials
+    namespace: shop
+    literals:
+      - POSTGRES_USER=shop
+      - POSTGRES_PASSWORD=shop-local-only
+      - POSTGRES_DB=shop
+  - name: rabbitmq-credentials
+    namespace: shop
+    literals:
+      - RABBITMQ_DEFAULT_USER=shop
+      - RABBITMQ_DEFAULT_PASS=shop-local-only

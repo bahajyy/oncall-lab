@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: toxiproxy
+data:
+  toxiproxy.json: |
+    [{"name": "provider", "listen": "0.0.0.0:8666", "upstream": "provider:8080", "enabled": true}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: toxiproxy
+spec:
+  selector: {app.kubernetes.io/name: toxiproxy}
+  ports:
+    - {name: admin, port: 8474}
+    - {name: provider, port: 8666}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toxiproxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: toxiproxy}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: toxiproxy}
+    spec:
+      containers:
+        - name: toxiproxy
+          image: ghcr.io/shopify/toxiproxy:2.12.0
+          args: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+          ports:
+            - {name: admin, containerPort: 8474}
+            - {name: provider, containerPort: 8666}
+          readinessProbe:
+            httpGet: {path: /version, port: admin}
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: config, mountPath: /config}
+      volumes:
+        - name: config
+          configMap: {name: toxiproxy}

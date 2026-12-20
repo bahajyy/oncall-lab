@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shop
+labels:
+  - pairs: {app.kubernetes.io/part-of: oncall-lab}
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - redis.yaml
+  - rabbitmq.yaml
+  - toxiproxy.yaml
+  - provider.yaml
+  - payments.yaml
+  - orders.yaml
+  - orders-migrate-job.yaml
+  - worker.yaml
+  - api.yaml

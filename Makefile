@@ -4,9 +4,13 @@ CLUSTER := oncall-lab
 export DOCKER_HOST := unix://$(HOME)/.colima/default/docker.sock
 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE := /var/run/docker.sock
 
+PY_SERVICES := api orders worker provider
+# Image tag: the commit, marked -dirty when the working tree has changes.
+TAG := $(shell git rev-parse --short HEAD)$(shell test -z "$$(git status --porcelain)" || echo -dirty)
+
 PY_TESTS := contracts $(wildcard shop/provider shop/orders shop/worker shop/api)
 
-.PHONY: test test-orders tools-check runtime-up runtime-down cluster-up cluster-down check-0
+.PHONY: test test-orders images deploy tools-check runtime-up runtime-down cluster-up cluster-down check-0
 
 tools-check: ## Check that the required tools are installed
 	@./scripts/tools-check.sh
@@ -32,3 +36,15 @@ test: ## Run every unit and contract test
 
 test-orders: ## Run the orders tests (needs Colima for testcontainers)
 	uv run pytest shop/orders -q
+
+images: ## Build the shop images and load them into the k3d cluster
+	@for s in $(PY_SERVICES); do \
+	  docker build -q -f shop/python.Dockerfile --build-arg PACKAGE=$$s -t oncall/$$s:$(TAG) . || exit 1; \
+	done
+	docker build -q -t oncall/payments:$(TAG) shop/payments
+	k3d image import -c $(CLUSTER) $(foreach s,$(PY_SERVICES) payments,oncall/$(s):$(TAG))
+
+deploy: ## Build, import and deploy the shop. Usage: make deploy MSG="why this release"
+	@test -n "$(MSG)" || { echo 'usage: make deploy MSG="why this release"'; exit 1; }
+	$(MAKE) images
+	TAG=$(TAG) ./scripts/deploy.sh "$(MSG)"
