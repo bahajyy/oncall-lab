@@ -3,6 +3,8 @@ server:
 spring:
   application:
     name: payments
+  jackson:
+    property-naming-strategy: SNAKE_CASE
 management:
   endpoint:
     health:
@@ -12,3 +14,9 @@ management:
     web:
       exposure:
         include: health
+# Explicit mapping: Spring's relaxed binding would read PAYMENTS_PROVIDER_READ_TIMEOUT_MS as read.timeout.ms.
+payments:
+  provider:
+    url: ${PAYMENTS_PROVIDER_URL:http://toxiproxy:8666}
+    connect-timeout-ms: ${PAYMENTS_PROVIDER_CONNECT_TIMEOUT_MS:500}
+    read-timeout-ms: ${PAYMENTS_PROVIDER_READ_TIMEOUT_MS:2000}
