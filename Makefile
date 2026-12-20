@@ -6,7 +6,7 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE := /var/run/docker.sock
 
 PY_TESTS := contracts $(wildcard shop/provider shop/orders shop/worker shop/api)
 
-.PHONY: test tools-check runtime-up runtime-down cluster-up cluster-down check-0
+.PHONY: test test-orders tools-check runtime-up runtime-down cluster-up cluster-down check-0
 
 tools-check: ## Check that the required tools are installed
 	@./scripts/tools-check.sh
@@ -29,3 +29,6 @@ check-0: tools-check ## Layer 0 done check: tools installed and all nodes Ready
 test: ## Run every unit and contract test
 	uv run pytest $(PY_TESTS) -q
 	@if [ -x shop/payments/gradlew ]; then cd shop/payments && ./gradlew test -q; fi
+
+test-orders: ## Run the orders tests (needs Colima for testcontainers)
+	uv run pytest shop/orders -q

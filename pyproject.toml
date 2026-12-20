@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 package = false
 
 [tool.uv.workspace]
-members = ["contracts", "shop/provider"]
+members = ["contracts", "shop/provider", "shop/orders"]
 
 [dependency-groups]
 dev = [
@@ -19,12 +19,14 @@ dev = [
     "openapi-core>=0.19",
     "oncall-contracts",
     "provider",
+    "orders",
     "httpx>=0.28",
 ]
 
 [tool.uv.sources]
 oncall-contracts = { workspace = true }
 provider = { workspace = true }
+orders = { workspace = true }
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -40,6 +42,8 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+# The formatter wraps code; long comments and strings are allowed.
+ignore = ["E501"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["oncall_contracts", "provider", "orders", "worker", "api"]
