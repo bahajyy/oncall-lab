@@ -2,6 +2,19 @@
 
 Guidance for AI coding agents in this repo. Read [README.md](README.md) first for what the system is. The design is in [docs/designs/](docs/designs) and every past choice is in [docs/decisions.md](docs/decisions.md).
 
+## Where things live
+
+```text
+contracts/openapi/*.yaml               HTTP contracts; contracts/src/oncall_contracts/ for the queue message
+shop/<svc>/src/<svc>/app.py            FastAPI app for api, orders, provider; worker/main.py for the worker
+shop/<svc>/src/<svc>/config.py         settings (pydantic-settings, env prefix per service, e.g. ORDERS_, WORKER_)
+shop/orders/src/orders/migrations/     Alembic migrations, run by the orders-migrate Job
+shop/payments/src/main/java/lab/oncall/payments/   Spring Boot service; config in src/main/resources/application.yaml
+platform/k8s/base/                     one folder of manifests per component
+platform/k8s/overlays/local/           image tags, ConfigMaps and Secrets (configMapGenerator, secretGenerator)
+scripts/deploy.sh                      what make deploy runs
+```
+
 ## Evaluation data
 
 Never read or write `~/.oncall-eval`: it holds answer keys and run results, and the agent under test must never see them. Answer keys and evaluation results are never committed.
@@ -36,8 +49,9 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21 PATH="/opt/homebrew/opt/openjdk@21
 ## Commands
 
 ```bash
-make test                      # 45 Python + 9 Java tests
+make test                      # all Python and Java tests
 uv run pytest shop/orders -q   # one service
+cd shop/payments && ./gradlew test   # Java only
 uv run ruff format shop contracts && uv run ruff check shop contracts
 make deploy MSG="why"          # the only way to change the cluster
 make check-1                   # tests + steady load + 20 orders reach paid
