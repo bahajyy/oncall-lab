@@ -11,4 +11,4 @@ class Settings(BaseSettings):
     max_overflow: int = 0
     pool_timeout_s: float = 5.0
     product_cache_ttl_s: int = 300
-    rabbit_retry_s: float = 1.0
+    startup_retry_s: float = 1.0

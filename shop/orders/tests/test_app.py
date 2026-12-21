@@ -41,7 +41,9 @@ async def test_create_order_201_matches_contract_and_publishes(client, queue):
     r = await client.post("/orders", json=body)
     assert r.status_code == 201
     validate_response("orders", "POST", "/orders", 201, r.json())
-    got = await queue.get(timeout=5)
+    async with asyncio.timeout(0.9):  # sooner than the next poll: creating an order wakes the relay
+        while (got := await queue.get(fail=False)) is None:
+            await asyncio.sleep(0.02)
     assert str(OrderCreated.model_validate_json(got.body).order_id) == r.json()["order_id"]
 
 
@@ -79,11 +81,26 @@ async def test_patch_paid_to_failed_409(client, created_order):
     assert r.status_code == 409
 
 
-async def test_starts_and_reports_unready_while_rabbitmq_is_down(settings):
+async def test_accepts_orders_while_rabbitmq_is_down(settings, count_orders):
     bad = settings.model_copy(
-        update={"rabbitmq_url": "amqp://guest:guest@127.0.0.1:1/", "rabbit_retry_s": 0.05}
+        update={"rabbitmq_url": "amqp://guest:guest@127.0.0.1:1/", "startup_retry_s": 0.05}
     )
-    async for c in _client(bad, wait_ready=False):
+    async for c in _client(bad):
+        body = {"customer_id": "c1", "items": [{"product_id": 1, "quantity": 1}]}
+        assert (await c.post("/orders", json=body)).status_code == 201
+    assert await count_orders() == 1
+
+
+async def test_unready_until_the_schema_is_migrated(settings):
+    # The "postgres" database exists in the same server and has none of our tables.
+    unmigrated = settings.model_copy(
+        update={
+            "database_url": settings.database_url.rsplit("/", 1)[0] + "/postgres",
+            "startup_retry_s": 0.05,
+        }
+    )
+    async for c in _client(unmigrated, wait_ready=False):
+        await asyncio.sleep(0.3)
         r = await c.get("/readyz")
         assert r.status_code == 503 and r.json() == {"status": "unavailable"}
         assert (await c.get("/healthz")).status_code == 200

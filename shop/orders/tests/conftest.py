@@ -73,7 +73,7 @@ async def queue(channel):
 @pytest.fixture(autouse=True)
 async def clean_state(engine, redis, queue):
     async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE order_items, orders"))
+        await conn.execute(text("TRUNCATE order_items, orders, outbox"))
     await redis.flushdb()
     await queue.purge()
 

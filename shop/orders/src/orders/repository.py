@@ -5,7 +5,8 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from orders.models import Order, OrderItem, ProductRow
+from oncall_contracts.messages import OrderCreated
+from orders.models import Order, OrderItem, OutboxMessage, ProductRow
 from orders.schemas import Product
 
 
@@ -28,7 +29,10 @@ async def get_product(session: AsyncSession, product_id: int) -> Product | None:
 
 
 async def create_order(session: AsyncSession, customer_id: str, lines: list[tuple[Product, int]]) -> Order:
-    """Save a pending order and its items in one transaction. Lines must name distinct products."""
+    """Save a pending order, its items and its order.created message in one transaction.
+
+    Lines must name distinct products.
+    """
     order = Order(
         customer_id=customer_id, status="pending", total_cents=sum(p.price_cents * q for p, q in lines)
     )
@@ -38,6 +42,8 @@ async def create_order(session: AsyncSession, customer_id: str, lines: list[tupl
         OrderItem(order_id=order.id, product_id=p.id, quantity=q, unit_price_cents=p.price_cents)
         for p, q in lines
     )
+    message = OrderCreated(order_id=order.id, total_cents=order.total_cents, currency="EUR")
+    session.add(OutboxMessage(payload=message.model_dump(mode="json")))
     await session.commit()
     await session.refresh(order)
     return order

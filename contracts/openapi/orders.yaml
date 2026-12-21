@@ -79,12 +79,12 @@ paths:
     get:
       responses:
         "200":
-          description: Dependencies answer
+          description: Accepting orders
           content:
             application/json:
               schema: {$ref: "_shared.yaml#/Status"}
         "503":
-          description: A dependency does not answer
+          description: The database schema is not migrated yet
           content:
             application/json:
               schema: {$ref: "_shared.yaml#/Status"}
