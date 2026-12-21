@@ -4,6 +4,11 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
 
 # Java
 .gradle/
@@ -14,11 +19,23 @@ build/
 .idea/
 .vscode/
 .DS_Store
+*.swp
+*.log
 
 # Secrets and local settings
 .env
 *.env
 kubeconfig*
+*.pem
+*.key
+
+# Local agent and tool state
+.claude/settings.local.json
+.superpowers/
+
+# Load test output
+loadgen/*.json
+!loadgen/*.js
 
 # Eval data lives in ~/.oncall-eval. This is a safety net in case it is copied here.
 .oncall-eval/
