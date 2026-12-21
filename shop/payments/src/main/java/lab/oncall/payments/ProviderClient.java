@@ -28,11 +28,13 @@ public class ProviderClient {
         this.http = builder.baseUrl(props.url().toString()).requestFactory(factory).build();
     }
 
+    /** Safe to repeat: the order id is the idempotency key, so the provider charges an order once. */
     public ProviderResult charge(UUID orderId, int amountCents) {
         Map<String, Object> body = Map.of("order_id", orderId.toString(), "amount_cents", amountCents, "currency", "EUR");
         try {
             return http.post()
                     .uri("/v1/charges")
+                    .header("Idempotency-Key", orderId.toString())
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve()

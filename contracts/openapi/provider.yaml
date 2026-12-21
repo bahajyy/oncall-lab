@@ -4,6 +4,12 @@ servers: [{url: "http://contract.test"}]
 paths:
   /v1/charges:
     post:
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Repeating a request with the same key returns the first answer and charges nothing.
+          schema: {type: string, minLength: 1, maxLength: 255}
       requestBody:
         required: true
         content:
@@ -21,7 +27,7 @@ paths:
                 properties:
                   id: {type: string}
                   status: {type: string, enum: [approved]}
-        "422": {description: Invalid request}
+        "422": {description: "Invalid request, or the key was used for a different charge"}
   /healthz:
     get:
       responses:

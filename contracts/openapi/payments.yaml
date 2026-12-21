@@ -4,6 +4,7 @@ servers: [{url: "http://contract.test"}]
 paths:
   /charges:
     post:
+      description: Safe to repeat. An order is charged once, however often the same order_id is sent.
       requestBody:
         required: true
         content:

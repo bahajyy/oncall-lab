@@ -19,12 +19,14 @@ class ProviderClientTest {
     private HttpServer server;
     private volatile String receivedBody;
     private volatile String receivedUpgrade;
+    private volatile String receivedKey;
 
     private ProviderClient clientFor(int status, String body, long delayMs, int readTimeoutMs) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/charges", exchange -> {
             receivedBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             receivedUpgrade = exchange.getRequestHeaders().getFirst("Upgrade");
+            receivedKey = exchange.getRequestHeaders().getFirst("Idempotency-Key");
             try {
                 Thread.sleep(delayMs);
             } catch (InterruptedException e) {
@@ -62,6 +64,14 @@ class ProviderClientTest {
         // An HTTP/2 upgrade header makes uvicorn drop the request body.
         assertThat(receivedUpgrade).isNull();
         assertThat(receivedBody).contains("\"order_id\":\"" + orderId + "\"").contains("\"amount_cents\":500");
+    }
+
+    @Test
+    void sendsTheOrderIdAsIdempotencyKey() throws IOException {
+        ProviderClient client = clientFor(200, "{\"id\":\"ch_1\",\"status\":\"approved\"}", 0, 2000);
+        UUID orderId = UUID.randomUUID();
+        client.charge(orderId, 500);
+        assertThat(receivedKey).isEqualTo(orderId.toString());
     }
 
     @Test
