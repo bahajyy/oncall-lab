@@ -32,6 +32,10 @@ spec:
             timeoutSeconds: 3
             periodSeconds: 2
             failureThreshold: 60
+          # Keep serving until the Service has stopped sending traffic here; exiting at once drops requests.
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
           readinessProbe:
             httpGet: {path: /actuator/health/readiness, port: http}
             timeoutSeconds: 3

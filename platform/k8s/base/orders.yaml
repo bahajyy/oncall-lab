@@ -48,6 +48,10 @@ spec:
               value: amqp://$(RABBITMQ_DEFAULT_USER):$(RABBITMQ_DEFAULT_PASS)@rabbitmq:5672/
           ports:
             - {name: http, containerPort: 8080}
+          # Keep serving until the Service has stopped sending traffic here; exiting at once drops requests.
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
           readinessProbe:
             httpGet: {path: /readyz, port: http}
             timeoutSeconds: 3
