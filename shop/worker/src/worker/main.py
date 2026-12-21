@@ -13,6 +13,7 @@ from oncall_contracts.messages import ORDER_CREATED_QUEUE, OrderCreated
 from worker.clients import OrdersClient, PaymentsClient
 from worker.config import Settings
 from worker.handler import Orders, Payments, handle
+from worker.retries import RetryPolicy
 
 log = logging.getLogger("worker")
 
@@ -23,6 +24,7 @@ class Worker:
         self._payments = payments
         self._orders = orders
         self._connection: AbstractRobustConnection | None = None
+        self._retries: RetryPolicy | None = None
 
     @property
     def ready(self) -> bool:
@@ -30,9 +32,12 @@ class Worker:
 
     async def start(self) -> None:
         self._connection = await aio_pika.connect_robust(self._settings.rabbitmq_url)
-        channel = await self._connection.channel()
+        # on_return_raises: a copy no queue accepted must fail, so the original is not acked.
+        channel = await self._connection.channel(on_return_raises=True)
         await channel.set_qos(prefetch_count=self._settings.prefetch)
         queue = await channel.declare_queue(ORDER_CREATED_QUEUE, durable=True)
+        self._retries = RetryPolicy(channel, self._settings.retry_delays_ms)
+        await self._retries.declare_queues()
         await queue.consume(self._on_message)
 
     async def start_with_retry(self) -> None:
@@ -45,23 +50,29 @@ class Worker:
                 log.warning("rabbitmq not reachable yet: %r", e)
                 await self.stop()
                 self._connection = None
-                await asyncio.sleep(self._settings.retry_delay_s)
+                await asyncio.sleep(self._settings.connect_retry_s)
 
     async def stop(self) -> None:
         if self._connection is not None:
             await self._connection.close()
 
     async def _on_message(self, message: AbstractIncomingMessage) -> None:
-        # Ack only after the order has its final status; on any error, wait and put the message back.
+        # Ack only after the order has its final status, or after a copy is safe in another queue.
         try:
             await handle(OrderCreated.model_validate_json(message.body), self._payments, self._orders)
-        except Exception:
-            log.exception("handling failed, message requeued")
-            # shortcut: fixed delay and endless requeue, no dead-letter queue; add one if poison messages show up.
-            await asyncio.sleep(self._settings.retry_delay_s)
-            await message.reject(requeue=True)
+        except Exception as e:
+            await self._set_aside(message, e)
             return
         await message.ack()
+
+    async def _set_aside(self, message: AbstractIncomingMessage, error: Exception) -> None:
+        try:
+            await self._retries.move(message, error)
+        except Exception:
+            # Without this the message would stay unacked and hold one of the prefetch places.
+            log.exception("could not move a failed message, requeued")
+            await asyncio.sleep(self._settings.connect_retry_s)
+            await message.reject(requeue=True)
 
 
 def create_health_app(worker: Worker) -> FastAPI:
