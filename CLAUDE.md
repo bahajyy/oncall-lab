@@ -62,10 +62,14 @@ make check-1                   # tests + steady load + 20 orders reach paid
 ## Rules the code depends on
 
 - **Contracts first.** Every HTTP interface lives in `contracts/openapi/*.yaml`. Change the contract, then the service, then its callers. The tests check both sides against the YAML. The queue message is `oncall_contracts.messages.OrderCreated`.
-- **Data ownership.** Only `orders` touches Postgres and Redis. `api`, `worker`, `payments` and `provider` keep no state.
+- **Data ownership.** Only `orders` touches Postgres and Redis. `api`, `worker` and `payments` keep no state; `provider` keeps recent idempotency keys in memory.
 - **Money.** Amounts are integer cents (`*_cents`), and the currency is always `"EUR"`.
+- **Messages.** `orders` never publishes directly: `repository.create_order` writes the message to the `outbox` table in the order's transaction, and `OutboxRelay` sends it. Delivery is at least once, so every consumer must be safe to repeat.
+- **Charges.** The order id is the provider's `Idempotency-Key`. Never charge without it.
+- **Failed messages.** `worker/retries.py` copies a message to a retry queue or to `order.created.dead`, then acks the original, in that order. RabbitMQ refuses to redeclare a queue with other arguments, so the delay is part of the retry queue's name.
 - **Order states.** `pending` moves to `paid` or `failed`, once. Repeating the same status is a no-op returning 200; a different final status returns 409. Redelivery safety depends on this.
-- **Readiness.** `/readyz` must never call anything a failure could slow down: the database pool, Redis, or another service. Otherwise failures 1, 2 and 7 would show up as pods leaving the Service instead of slow checkouts. A service must not crash when RabbitMQ is not up yet; it retries and reports not ready.
+- **Readiness.** `/readyz` must never call anything a failure could slow down: the database pool, Redis, or another service. Otherwise failures 1, 2 and 7 would show up as pods leaving the Service instead of slow checkouts. A service must not crash when RabbitMQ is not up yet: `worker` retries and reports not ready, and `orders` keeps accepting orders. `orders` becomes ready once it has seen the newest table, so a new pod waits for the migration Job.
+- **Rollouts.** Every pod that serves traffic has a 5 s `preStop` pause. Keep it on new services, or releases drop requests.
 - **One process per Python pod.** No `--workers`. Each service starts with `python -m <service>`, from the shared `shop/python.Dockerfile`.
 - **One deploy path.** Only `make deploy MSG="..."`. Do not `kubectl apply` by hand; failure 6 is a bad release that must go through this same path and show in rollout history.
 - **payments settings.** `PAYMENTS_PROVIDER_*` env vars are mapped explicitly in `application.yaml`, because Spring's relaxed binding would ignore those names. The provider client stays on HTTP/1.1: Java's default HTTP/2 upgrade makes uvicorn drop the request body.

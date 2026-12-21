@@ -45,12 +45,21 @@ How the phase 1 system is built. Changes to these choices are recorded in [decis
 **Checkout flow:**
 
 1. k6 sends checkout to `api`.
-2. `api` calls `orders`, which reads prices (Redis first, then Postgres), saves the order as `pending` and publishes `order.created` to RabbitMQ.
+2. `api` calls `orders`, which reads prices (Redis first, then Postgres), saves the order as `pending` together with its message (the outbox), and answers. A relay in `orders` then sends `order.created` to RabbitMQ.
 3. `worker` takes the message and calls `payments`.
 4. `payments` calls `provider` through Toxiproxy.
 5. `worker` tells `orders` to mark the order `paid` or `failed`.
 
-**Data ownership:** only `orders` touches Postgres and Redis. `payments` and `worker` keep no state. This keeps each failure tied to one owner.
+**When something goes wrong:**
+
+- **RabbitMQ is down, or `orders` crashes:** the message stays in the outbox table and is sent later. Checkout keeps working.
+- **A message arrives twice:** the order id is the provider's idempotency key, so the card is charged once, and repeating a status changes nothing.
+- **Handling fails:** the message waits in a retry queue (1 s, 5 s, 30 s, 2 min, 10 min), then moves to `order.created.dead`. An unreadable message goes there at once. `make redrive` sends dead letters back.
+- **The provider does not answer:** the order is marked `failed` at once, without a retry.
+
+Known limits: RabbitMQ keeps its queues in a single pod without a volume, so replacing that pod loses the messages inside it. After a timeout the provider may have charged an order that is marked `failed`; there is no reconciliation.
+
+**Data ownership:** only `orders` touches Postgres and Redis. `payments` and `worker` keep no state. `provider`, as an outside company, remembers recent idempotency keys. This keeps each failure tied to one owner.
 
 ## Monitoring
 

@@ -10,7 +10,7 @@ TAG := $(shell git rev-parse --short HEAD)$(shell test -z "$$(git status --porce
 
 PY_TESTS := contracts $(wildcard shop/provider shop/orders shop/worker shop/api)
 
-.PHONY: test test-orders images deploy load check-1 tools-check runtime-up runtime-down cluster-up cluster-down check-0
+.PHONY: test test-orders images deploy load redrive check-1 tools-check runtime-up runtime-down cluster-up cluster-down check-0
 
 tools-check: ## Check that the required tools are installed
 	@./scripts/tools-check.sh
@@ -51,6 +51,9 @@ deploy: ## Build, import and deploy the shop. Usage: make deploy MSG="why this r
 
 load: ## Run steady k6 load against the shop. DURATION=60s by default
 	DURATION=$${DURATION:-60s} k6 run loadgen/steady.js
+
+redrive: ## Send dead-lettered messages back to the main queue, after fixing their cause
+	kubectl --context k3d-$(CLUSTER) -n shop exec deploy/worker -- python -m worker.redrive
 
 check-1: ## Layer 1 done check: tests pass, and orders reach paid under steady load
 	@./scripts/check-layer1.sh

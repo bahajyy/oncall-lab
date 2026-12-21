@@ -22,6 +22,10 @@ flowchart LR
 
 A checkout is saved as `pending` and answered at once. In the background, the worker charges the card through payments and marks the order `paid` or `failed`.
 
+- **No lost orders:** the order and its message are saved in one transaction (outbox pattern), so checkout keeps working while RabbitMQ is down.
+- **No double charges:** each charge carries an idempotency key, so a repeated message charges the card once.
+- **No endless retries:** a failed message is retried with growing delays, then moved to a dead-letter queue.
+
 | Service | Stack | Job |
 | --- | --- | --- |
 | `api` | Python FastAPI | Entry point. Checks input and forwards to orders. |
@@ -50,6 +54,7 @@ The shop answers on `http://localhost:8080`: `GET /products`, `POST /checkout`, 
 | `make test` | All Python and Java tests |
 | `make deploy MSG="..."` | Build, import and roll out every service; `MSG` is the release reason |
 | `make load` | Steady k6 load against the shop |
+| `make redrive` | Send dead-lettered messages back to the main queue |
 
 ## Repository layout
 
